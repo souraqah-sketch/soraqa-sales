@@ -546,7 +546,20 @@ footer{
     }catch(e){}
   }
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch(e){}
+    try{
+      localStorage.setItem(KEY, JSON.stringify(data));
+      return true;
+    }catch(e){
+      return false;
+    }
+  }
+  function showSaveError(action){
+    var messages = {
+      add: "تعذر حفظ البيعة على هذا الجهاز، لذلك لم يتم حفظها. جرّب مرة أخرى.",
+      edit: "تعذر حفظ التعديل على هذا الجهاز، لذلك لم يتم حفظه. جرّب مرة أخرى.",
+      delete: "تعذر حفظ الحذف على هذا الجهاز، لذلك لم يتم حذف البيعة. جرّب مرة أخرى."
+    };
+    alert(messages[action]);
   }
   function dayList(d){
     if(!data.days[d]) data.days[d] = [];
@@ -554,6 +567,8 @@ footer{
   }
 
   var current = todayISO();
+  var followsToday = true;
+  var rolloverTimer = null;
 
   var dlabel = document.getElementById("dlabel");
   var dinput = document.getElementById("dinput");
@@ -580,6 +595,7 @@ footer{
   });
 
   document.getElementById("addBtn").addEventListener("click", function(){
+    refreshToday();
     var price = parseNum(fPrice.value);
     if(!price){
       fPrice.focus();
@@ -587,7 +603,8 @@ footer{
       setTimeout(function(){ fPrice.style.borderColor = ""; }, 1200);
       return;
     }
-    dayList(current).unshift({
+    var arr = dayList(current);
+    var sale = {
       id: "s" + Date.now() + Math.random().toString(36).slice(2,6),
       name: fName.value.trim(),
       perfume: fPerfume.value.trim(),
@@ -595,8 +612,14 @@ footer{
       price: price,
       pay: pay,
       ts: Date.now()
-    });
-    save();
+    };
+    arr.unshift(sale);
+    if(!save()){
+      arr.shift();
+      if(!arr.length) delete data.days[current];
+      showSaveError("add");
+      return;
+    }
     fName.value = ""; fPerfume.value = ""; fSize.value = ""; fPrice.value = "";
     pay = "كاش";
     Array.prototype.forEach.call(payRow.querySelectorAll(".pay"), function(x){
@@ -607,8 +630,35 @@ footer{
   });
 
   /* ---- day navigation ---- */
+  function refreshToday(){
+    var today = todayISO();
+    if(followsToday && current !== today){
+      current = today;
+      render();
+    }
+  }
+  function scheduleMidnightCheck(){
+    if(rolloverTimer !== null) clearTimeout(rolloverTimer);
+    var now = new Date();
+    var next = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1, 0, 0, 1);
+    rolloverTimer = setTimeout(function(){
+      refreshToday();
+      scheduleMidnightCheck();
+    }, Math.max(1000, next.getTime()-now.getTime()));
+  }
+  function handleResume(){
+    refreshToday();
+    scheduleMidnightCheck();
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") handleResume();
+  });
+  window.addEventListener("pageshow", handleResume);
+  window.addEventListener("focus", handleResume);
+
   function setDay(d){
     current = d;
+    followsToday = (current === todayISO());
     render();
   }
   document.getElementById("prev").addEventListener("click", function(){
@@ -672,17 +722,30 @@ footer{
     var arr = dayList(current);
     for(var i=0;i<arr.length;i++){
       if(arr[i].id === editId){
-        arr[i].name = eName.value.trim();
-        arr[i].perfume = ePerfume.value.trim();
-        arr[i].size = eSize.value.trim();
-        arr[i].price = price;
-        arr[i].pay = ePay;
-        break;
+        var sale = arr[i];
+        var original = {
+          name: sale.name, perfume: sale.perfume, size: sale.size,
+          price: sale.price, pay: sale.pay
+        };
+        sale.name = eName.value.trim();
+        sale.perfume = ePerfume.value.trim();
+        sale.size = eSize.value.trim();
+        sale.price = price;
+        sale.pay = ePay;
+        if(!save()){
+          sale.name = original.name;
+          sale.perfume = original.perfume;
+          sale.size = original.size;
+          sale.price = original.price;
+          sale.pay = original.pay;
+          showSaveError("edit");
+          return;
+        }
+        closeSheet();
+        render();
+        return;
       }
     }
-    save();
-    closeSheet();
-    render();
   });
 
   document.getElementById("delBtn").addEventListener("click", function(){
@@ -691,7 +754,11 @@ footer{
     var arr = dayList(current);
     data.days[current] = arr.filter(function(s){ return s.id !== editId; });
     if(!data.days[current].length) delete data.days[current];
-    save();
+    if(!save()){
+      data.days[current] = arr;
+      showSaveError("delete");
+      return;
+    }
     closeSheet();
     render();
   });
@@ -744,6 +811,7 @@ footer{
 
   load();
   render();
+  scheduleMidnightCheck();
 
   if("serviceWorker" in navigator){
     window.addEventListener("load", function(){
