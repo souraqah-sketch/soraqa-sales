@@ -146,9 +146,9 @@ input[type="month"]{
 .month-title{font-size:11.5px;color:#F4F1E6;line-height:1.35}
 .month-values{display:flex;align-items:baseline;justify-content:center;gap:5px;color:var(--gold);font-size:11px;white-space:nowrap;direction:ltr}
 .month-values strong{font-size:17px;font-weight:600;line-height:1.2;color:#F4F1E6;font-variant-numeric:tabular-nums}
-.month-total-toggle{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:50%;background:transparent;padding:3px;color:var(--gold);cursor:pointer}
-.month-total-toggle svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.month-total-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.month-total-toggle,.month-count-toggle{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:50%;background:transparent;padding:3px;color:var(--gold);cursor:pointer}
+.month-total-toggle svg,.month-count-toggle svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.month-total-toggle:focus-visible,.month-count-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 
 /* ===== section headings ===== */
 .group-title{
@@ -440,7 +440,7 @@ footer{
       </div>
       <div class="month-tile">
         <span class="month-title">عدد المبيعات</span>
-        <span class="month-values"><strong id="monthCount">0</strong></span>
+        <span class="month-values"><strong id="monthCount">••••</strong><button type="button" class="month-total-toggle month-count-toggle" id="monthCountToggle" aria-label="إظهار عدد المبيعات" aria-pressed="false" title="إظهار عدد المبيعات"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span>
       </div>
     </div>
   </div>
@@ -630,13 +630,22 @@ footer{
   var monthTotalEl = document.getElementById("monthTotal");
   var monthCountEl = document.getElementById("monthCount");
   var monthTotalValue = 0;
+  var monthCountValue = 0;
   var monthTotalVisible = false;
+  var monthCountVisible = false;
   var monthTotalToggle = document.getElementById("monthTotalToggle");
+  var monthCountToggle = document.getElementById("monthCountToggle");
   function updateMonthTotalDisplay(){
     monthTotalEl.textContent = monthTotalVisible ? money(monthTotalValue) : "••••";
     monthTotalToggle.setAttribute("aria-label", monthTotalVisible ? "إخفاء إجمالي المبيعات" : "إظهار إجمالي المبيعات");
     monthTotalToggle.setAttribute("title", monthTotalVisible ? "إخفاء إجمالي المبيعات" : "إظهار إجمالي المبيعات");
     monthTotalToggle.setAttribute("aria-pressed", String(monthTotalVisible));
+  }
+  function updateMonthCountDisplay(){
+    monthCountEl.textContent = monthCountVisible ? String(monthCountValue) : "••••";
+    monthCountToggle.setAttribute("aria-label", monthCountVisible ? "إخفاء عدد المبيعات" : "إظهار عدد المبيعات");
+    monthCountToggle.setAttribute("title", monthCountVisible ? "إخفاء عدد المبيعات" : "إظهار عدد المبيعات");
+    monthCountToggle.setAttribute("aria-pressed", String(monthCountVisible));
   }
 
   var dlabel = document.getElementById("dlabel");
@@ -763,13 +772,19 @@ footer{
       arr.forEach(function(s){ total += s.price || 0; });
     });
     monthTotalValue = total;
+    monthCountValue = count;
     monthTotalVisible = false;
+    monthCountVisible = false;
     updateMonthTotalDisplay();
-    monthCountEl.textContent = String(count);
+    updateMonthCountDisplay();
   }
   monthTotalToggle.addEventListener("click", function(){
     monthTotalVisible = !monthTotalVisible;
     updateMonthTotalDisplay();
+  });
+  monthCountToggle.addEventListener("click", function(){
+    monthCountVisible = !monthCountVisible;
+    updateMonthCountDisplay();
   });
   document.getElementById("prevMonth").addEventListener("click", function(){ setMonth(shiftedMonth(selectedMonth,-1)); });
   document.getElementById("nextMonth").addEventListener("click", function(){ setMonth(shiftedMonth(selectedMonth,1)); });
