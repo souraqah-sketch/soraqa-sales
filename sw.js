@@ -1,8 +1,18 @@
-var CACHE = "soraqa-sales-v5";
-var FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+var CACHE = "soraqa-sales-v6";
+var FILES = ["./manifest.json", "./icon-192.png", "./icon-512.png"];
+var INDEX_URL = new URL("./index.html?build=v6", self.location).href;
+var ROOT_URL = new URL("./", self.location).href;
+var INDEX_PATH = new URL("./index.html", self.location).href;
 
 self.addEventListener("install", function(e){
-  e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function(c){
+    return c.addAll(FILES).then(function(){
+      return fetch(INDEX_URL, {cache:"reload"}).then(function(res){
+        if(!res.ok) throw new Error("Unable to cache app shell");
+        return Promise.all([c.put(ROOT_URL, res.clone()), c.put(INDEX_PATH, res)]);
+      });
+    });
+  }).then(function(){ return self.skipWaiting(); }));
 });
 
 self.addEventListener("activate", function(e){
