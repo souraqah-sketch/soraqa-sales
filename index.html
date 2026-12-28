@@ -121,6 +121,28 @@ input[type="date"]::-webkit-calendar-picker-indicator{opacity:.55}
 }
 .today-btn[hidden]{display:none}
 
+/* ===== monthly summary ===== */
+.month-card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:14px;
+  box-shadow:var(--shadow);
+  padding:10px 12px;
+  margin-bottom:14px;
+}
+.month-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.month-nav{width:34px;height:34px;border-radius:10px;font-size:18px}
+.month-center{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.month-label{font-size:13px;font-weight:600;color:var(--olive-deep);white-space:nowrap}
+input[type="month"]{
+  font-family:inherit;font-size:12px;color:var(--olive-ink);background:var(--field);
+  border:1px solid var(--line-soft);border-radius:9px;padding:5px;max-width:145px;
+}
+.month-summary{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+.month-title{font-size:12px;color:var(--muted)}
+.month-values{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--olive-ink);white-space:nowrap}
+.month-values strong{font-size:20px;color:var(--olive-deep);font-variant-numeric:tabular-nums}
+
 /* ===== section headings ===== */
 .group-title{
   display:flex;
@@ -395,6 +417,21 @@ footer{
     <button class="nav" id="next" aria-label="اليوم التالي">‹</button>
   </div>
 
+  <div class="month-card" aria-label="ملخص مبيعات الشهر">
+    <div class="month-head">
+      <button class="nav month-nav" id="prevMonth" aria-label="الشهر السابق">›</button>
+      <div class="month-center">
+        <div class="month-label" id="monthLabel">—</div>
+        <input type="month" id="monthInput" aria-label="اختيار الشهر">
+      </div>
+      <button class="nav month-nav" id="nextMonth" aria-label="الشهر التالي">‹</button>
+    </div>
+    <div class="month-summary">
+      <span class="month-title">إجمالي الشهر</span>
+      <span class="month-values"><span id="monthCount">0 بيعات</span><strong id="monthTotal">0.00</strong><span>ج.م</span></span>
+    </div>
+  </div>
+
   <div class="group-title">بيعة جديدة</div>
   <div class="card" id="form">
     <label>
@@ -421,9 +458,9 @@ footer{
     <label>
       <span>طريقة الدفع</span>
       <div class="pay-row" id="payRow">
-        <button type="button" class="pay on" data-pay="كاش">كاش</button>
+        <button type="button" class="pay on" data-pay="نقدي">نقدي</button>
         <button type="button" class="pay" data-pay="محفظة">محفظة</button>
-        <button type="button" class="pay" data-pay="بنك">بنك</button>
+        <button type="button" class="pay" data-pay="إنستاباي">إنستاباي</button>
       </div>
     </label>
     <button class="btn-primary" id="addBtn">إضافة البيعة</button>
@@ -489,9 +526,9 @@ footer{
       <label>
         <span>طريقة الدفع</span>
         <div class="pay-row" id="ePayRow">
-          <button type="button" class="pay on" data-pay="كاش">كاش</button>
+          <button type="button" class="pay on" data-pay="نقدي">نقدي</button>
           <button type="button" class="pay" data-pay="محفظة">محفظة</button>
-          <button type="button" class="pay" data-pay="بنك">بنك</button>
+          <button type="button" class="pay" data-pay="إنستاباي">إنستاباي</button>
         </div>
       </label>
       <button class="btn-primary" id="saveBtn">حفظ التعديل</button>
@@ -565,10 +602,20 @@ footer{
     if(!data.days[d]) data.days[d] = [];
     return data.days[d];
   }
+  function payLabel(value){
+    if(value === "كاش") return "نقدي";
+    if(value === "بنك") return "إنستاباي";
+    return value || "نقدي";
+  }
 
   var current = todayISO();
   var followsToday = true;
   var rolloverTimer = null;
+  var selectedMonth = todayISO().slice(0,7);
+  var monthInput = document.getElementById("monthInput");
+  var monthLabel = document.getElementById("monthLabel");
+  var monthTotalEl = document.getElementById("monthTotal");
+  var monthCountEl = document.getElementById("monthCount");
 
   var dlabel = document.getElementById("dlabel");
   var dinput = document.getElementById("dinput");
@@ -583,7 +630,7 @@ footer{
   var fSize = document.getElementById("f-size");
   var fPrice = document.getElementById("f-price");
   var payRow = document.getElementById("payRow");
-  var pay = "كاش";
+  var pay = "نقدي";
 
   payRow.addEventListener("click", function(e){
     var b = e.target.closest(".pay");
@@ -621,9 +668,9 @@ footer{
       return;
     }
     fName.value = ""; fPerfume.value = ""; fSize.value = ""; fPrice.value = "";
-    pay = "كاش";
+    pay = "نقدي";
     Array.prototype.forEach.call(payRow.querySelectorAll(".pay"), function(x){
-      x.classList.toggle("on", x.getAttribute("data-pay") === "كاش");
+      x.classList.toggle("on", x.getAttribute("data-pay") === "نقدي");
     });
     render();
     fName.focus();
@@ -671,6 +718,34 @@ footer{
   dinput.addEventListener("change", function(){
     if(dinput.value) setDay(dinput.value);
   });
+  function shiftedMonth(value, delta){
+    var p = value.split("-");
+    var d = new Date(Number(p[0]), Number(p[1])-1+delta, 1);
+    return d.getFullYear()+"-"+pad(d.getMonth()+1);
+  }
+  function setMonth(value){
+    if(!/^\d{4}-\d{2}$/.test(value)) return;
+    selectedMonth = value;
+    renderMonth();
+  }
+  function renderMonth(){
+    monthInput.value = selectedMonth;
+    var p = selectedMonth.split("-");
+    monthLabel.textContent = new Date(Number(p[0]), Number(p[1])-1, 1).toLocaleDateString("ar-EG",{month:"long",year:"numeric"});
+    var total = 0;
+    var count = 0;
+    Object.keys(data.days).forEach(function(day){
+      if(day.slice(0,7) !== selectedMonth) return;
+      var arr = data.days[day] || [];
+      count += arr.length;
+      arr.forEach(function(s){ total += s.price || 0; });
+    });
+    monthTotalEl.textContent = money(total);
+    monthCountEl.textContent = count === 1 ? "بيعة واحدة" : (count === 2 ? "بيعتين" : count + " بيعات");
+  }
+  document.getElementById("prevMonth").addEventListener("click", function(){ setMonth(shiftedMonth(selectedMonth,-1)); });
+  document.getElementById("nextMonth").addEventListener("click", function(){ setMonth(shiftedMonth(selectedMonth,1)); });
+  monthInput.addEventListener("change", function(){ if(monthInput.value) setMonth(monthInput.value); });
 
   /* ---- edit sheet ---- */
   var sheetBg = document.getElementById("sheetBg");
@@ -680,7 +755,7 @@ footer{
   var ePrice = document.getElementById("e-price");
   var ePayRow = document.getElementById("ePayRow");
   var editId = null;
-  var ePay = "كاش";
+  var ePay = "نقدي";
 
   ePayRow.addEventListener("click", function(e){
     var b = e.target.closest(".pay");
@@ -697,7 +772,7 @@ footer{
     ePerfume.value = sale.perfume || "";
     eSize.value = sale.size || "";
     ePrice.value = sale.price ? money(sale.price) : "";
-    ePay = sale.pay || "كاش";
+    ePay = payLabel(sale.pay);
     Array.prototype.forEach.call(ePayRow.querySelectorAll(".pay"), function(x){
       x.classList.toggle("on", x.getAttribute("data-pay") === ePay);
     });
@@ -793,7 +868,7 @@ footer{
       if(s.perfume) bits.push(s.perfume);
       if(s.size) bits.push(s.size);
       el.querySelector(".desc").textContent = bits.join(" · ") || "—";
-      el.querySelector(".tag").textContent = s.pay || "كاش";
+      el.querySelector(".tag").textContent = payLabel(s.pay);
       el.addEventListener("click", function(){ openSheet(s); });
       listEl.appendChild(el);
     });
@@ -807,6 +882,7 @@ footer{
 
     totalEl.textContent = money(total);
     countEl.textContent = arr.length === 1 ? "بيعة واحدة" : (arr.length === 2 ? "بيعتين" : arr.length + " بيعات");
+    renderMonth();
   }
 
   load();
